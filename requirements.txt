@@ -9,4 +9,5 @@ langgraph-checkpoint-postgres
 psycopg[binary]
 fastapi
 uvicorn 
+duckdb
 python-multipart
