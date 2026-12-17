@@ -7,3 +7,6 @@ langgraph
 typing-extensions
 langgraph-checkpoint-postgres 
 psycopg[binary]
+fastapi
+uvicorn 
+python-multipart

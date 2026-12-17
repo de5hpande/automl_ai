@@ -233,3 +233,13 @@ def build_graph(
             "understanding": {"summary": summary, "question": question},
             "messages": [AIMessage(content=f"{summary} {question}")],
         }
+
+    builder = StateGraph(AgentState)
+    builder.add_node("analyze", analyze)
+    builder.add_node("collect_goal", collect_goal)
+    builder.add_edge(START, "analyze")
+    builder.add_edge("analyze", "collect_goal")
+    builder.add_edge("collect_goal", END)
+    return builder.compile(
+        checkpointer=checkpointer if checkpointer is not None else InMemorySaver()
+    )
