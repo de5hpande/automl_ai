@@ -3,3 +3,5 @@ openpyxl
 langchain
 langchain-openai
 pydantic
+langgraph
+typing-extensions
