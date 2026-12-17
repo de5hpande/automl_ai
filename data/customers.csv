@@ -1,0 +1,5 @@
+customer_id,age,city,churn
+001,25,Delhi,Yes
+002,32,Mumbai,No
+003,,Pune,Yes
+004,45,Delhi,No
