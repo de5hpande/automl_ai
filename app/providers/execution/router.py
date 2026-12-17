@@ -3,8 +3,17 @@ import json
 import logging
 
 from collections.abc import Callable, Mapping
-from enum import Enum
 from pathlib import Path
+
+from pydantic import ValidationError
+
+from app.schemas.execution_schemas import (
+    CitySummary,
+    DatasetSummary,
+    ExecutionRequest,
+    ExecutionResult,
+    Strategy,
+)
 
 import duckdb
 import pandas as pd
@@ -23,13 +32,10 @@ from app.ml_engine.profiling.dataset_profiler import (
 
 logger = logging.getLogger("megagon.execution")
 
-
-class Strategy(str, Enum):
-
-    TOOL = "registered_tool"
-    SQL = "sql"
-    SANDBOX = "sandbox"
-
+RESULT_SCHEMAS = {
+    "dataset_summary": DatasetSummary,
+    "city_summary": CitySummary,
+}
 
 Handler = Callable[
     [pd.DataFrame],
@@ -90,14 +96,33 @@ class ExecutionRouter:
 
     def execute(
         self,
-        operation: str,
+        operation: str | ExecutionRequest,
         data: pd.DataFrame,
         allowed: frozenset[Strategy]
     ):
 
-        strategy = self.select(operation, allowed)
+        try:
 
-        handler = self.registry[strategy][operation]
+            request = (
+                operation
+                if isinstance(operation, ExecutionRequest)
+                else ExecutionRequest(operation=operation)
+            )
+
+        except ValidationError as exc:
+
+            raise RoutingError(
+                "Invalid operation name."
+            ) from exc
+
+        name = request.operation
+
+        strategy = self.select(
+            name,
+            allowed
+        )
+
+        handler = self.registry[strategy][name]
 
         logger.info(
             "Selected strategy: %s",
@@ -106,10 +131,28 @@ class ExecutionRouter:
 
         result = handler(data)
 
-        return {
-            "strategy": strategy.value,
-            "result": result
-        }
+        try:
+
+            schema = RESULT_SCHEMAS.get(name)
+
+            if schema is not None:
+
+                result = schema.model_validate(
+                    result
+                ).model_dump()
+
+            response = ExecutionResult(
+                strategy=strategy,
+                result=result
+            )
+
+        except ValidationError as exc:
+
+            raise RoutingError(
+                "Handler returned an invalid result."
+            ) from exc
+
+        return response.model_dump(mode="json")
 
 
 def dataset_summary(
