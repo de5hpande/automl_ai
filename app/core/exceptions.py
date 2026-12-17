@@ -10,6 +10,8 @@ class DatasetReadError(MegagonError):
     code = "dataset_read_error"
 
 
+
+
 if __name__ == "__main__":
     error = DatasetReadError("Choose a CSV or XLSX file.")
     print(error.code, str(error), sep=" | ")

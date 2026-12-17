@@ -5,3 +5,5 @@ langchain-openai
 pydantic
 langgraph
 typing-extensions
+langgraph-checkpoint-postgres 
+psycopg[binary]
