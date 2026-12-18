@@ -11,3 +11,6 @@ fastapi
 uvicorn 
 duckdb
 python-multipart
+instabox-sdk 
+langchain-instabox
+pydantic-monty==1.7.0

@@ -14,6 +14,8 @@ class JsonFormatter(logging.Formatter):
         }
         if hasattr(record, "error_code"):
             event["error_code"] = record.error_code
+        if record.exc_info:
+            event["traceback"] = self.formatException(record.exc_info)
         return json.dumps(event)
 
 
