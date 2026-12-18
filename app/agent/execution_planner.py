@@ -5,6 +5,7 @@ import logging
 import math
 import re
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -127,21 +128,25 @@ class AnalysisExecutor:
             raise PlanningError("Peak analysis failed or produced an invalid result.") from exc
 
     def execute(self, intent: AnalysisIntent, data: pd.DataFrame, fields: dict[str, str],
-                allowed: frozenset[Strategy]) -> dict:
+                allowed: frozenset[Strategy], *,
+                activity_scope: Callable[[str], AbstractContextManager[None]] | None = None) -> dict:
+        step = activity_scope or (lambda _: nullcontext())
         if any(not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", alias) or column not in data.columns
                for alias, column in fields.items()):
             raise PlanningError("Invalid local alias mapping.")
         validate_intent(intent, fields)
         for strategy in PRIORITY:
-            handler = self.registry.get(strategy, {}).get(intent.operation)
-            if handler is None:
-                logger.info("Strategy does not support this intent: %s", strategy.value)
-                continue  # Not capable. Check the next strategy.
-            if strategy not in allowed:
-                raise PlanningError(f"Execution blocked for {strategy.value}.")
-            logger.info("Selected strategy: %s", strategy.value)
-            # A handler failure propagates; it never triggers a less restricted strategy.
-            result = handler(intent, data, fields)
+            with step(f"check_{strategy.value}"):
+                handler = self.registry.get(strategy, {}).get(intent.operation)
+                if handler is None:
+                    logger.info("Strategy does not support this intent: %s", strategy.value)
+                    continue  # Only lack of capability permits checking the next strategy.
+                if strategy not in allowed:
+                    raise PlanningError(f"Execution blocked for {strategy.value}.")
+                logger.info("Selected strategy: %s", strategy.value)
+            # Failures propagate; never fall back on failure or policy denial.
+            with step(f"execute_{strategy.value}"):
+                result = handler(intent, data, fields)
             return {"operation": intent.operation, "strategy": strategy.value, "result": result}
         raise PlanningError("No registered execution capability for this intent.")
 
